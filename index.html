@@ -193,7 +193,7 @@
     if (!sessionStorage.getItem("pc_alert_sent")) {
       sessionStorage.setItem("pc_alert_sent", "1");
       var device = navigator.platform || "Browser";
-      fetch("https://script.google.com/macros/s/AKfycbxz2i3d-o8Lo1CGgT8t1Y_bKf2FEJjwDbP2xRfGzh1MVTYSSEjb49isuBdDt2ctTIu0/exec" + encodeURIComponent(device), { mode: "no-cors" });
+      fetch("https://script.google.com/macros/s/AKfycbxz2i3d-o8Lo1CGgT8t1Y_bKf2FEJjwDbP2xRfGzh1MVTYSSEjb49isuBdDt2ctTIu0/exec?action=visit&device=" + encodeURIComponent(device), { mode: "no-cors" });
     }
   </script>
 </head>
@@ -440,7 +440,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
   </div>
 
   <script>
-    const APP_VER = "v2.15";
+    const APP_VER = "v2.16";
     const CATALOG_DATE = "2026-11-16";
     const DB = "pinball_caddy_master";
     document.getElementById("verBadge").textContent = APP_VER;
