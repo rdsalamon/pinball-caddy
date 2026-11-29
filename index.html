@@ -189,6 +189,13 @@
     }
   </style>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="8c2916a9-b11b-4a50-9959-09724dd96c11"></script>
+  <script>
+    if (!sessionStorage.getItem("pc_alert_sent")) {
+      sessionStorage.setItem("pc_alert_sent", "1");
+      var device = navigator.platform || "Browser";
+      fetch("https://script.google.com/macros/s/AKfycbxz2i3d-o8Lo1CGgT8t1Y_bKf2FEJjwDbP2xRfGzh1MVTYSSEjb49isuBdDt2ctTIu0/exec" + encodeURIComponent(device), { mode: "no-cors" });
+    }
+  </script>
 </head>
 
 <body>
@@ -433,7 +440,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
   </div>
 
   <script>
-    const APP_VER = "v2.14";
+    const APP_VER = "v2.15";
     const CATALOG_DATE = "2026-11-16";
     const DB = "pinball_caddy_master";
     document.getElementById("verBadge").textContent = APP_VER;
