@@ -442,7 +442,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
   </div>
 
   <script>
-    const APP_VER = "v2.20";
+    const APP_VER = "v2.21";
     const CATALOG_DATE = "2026-11-16";
     const DB = "pinball_caddy_master";
     document.getElementById("verBadge").textContent = APP_VER;
@@ -2013,6 +2013,22 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       if (!document.getElementById("vCal").classList.contains("hidden")) renderCal();
     }
 
+    function formatCalDate(startD, endD) {
+      const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const addDow = dStr => {
+        if (!dStr) return "";
+        const [y, m, d] = dStr.split("-").map(Number);
+        if (!y || !m || !d) return dStr;
+        const dt = new Date(y, m - 1, d);
+        return `${dStr} (${days[dt.getDay()]})`;
+      };
+      const startTxt = addDow(startD);
+      if (endD && endD !== startD) {
+        return `${startTxt} to ${addDow(endD)}`;
+      }
+      return startTxt;
+    }
+
     function renderCal() {
       const pills = document.getElementById("calPills");
       const box = document.getElementById("calList");
@@ -2092,7 +2108,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
           <b>${esc(t.name)}</b>
           <span style="background:var(--card);border:1px solid var(--border);color:var(--accent);padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;white-space:nowrap;">📍 ${esc(vName)}</span>
         </div>
-        <div style="font-size:12px;color:var(--muted);margin:3px 0;">📅 ${esc(t.start_date)}${t.end_date && t.end_date !== t.start_date ? " to " + esc(t.end_date) : ""}${regBadge}</div>
+        <div style="font-size:12px;color:var(--muted);margin:3px 0;">📅 ${esc(formatCalDate(t.start_date, t.end_date))}${regBadge}</div>
         ${t.details ? `<div style="font-size:12px;color:var(--text);margin-bottom:4px;">${esc(t.details)}</div>` : ""}
         <a href="${esc(t.url)}" target="_blank" style="font-size:12px;color:var(--accent);text-decoration:none;">IFPA Tournament Page ↗</a>
       </div>`;
@@ -2135,7 +2151,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
           d.className = "card";
           d.style.background = "#0b1120";
           const regBadge = t.requires_reg ? `<span style="color:var(--gold);font-size:11px;font-weight:700;"> • Pre-Reg Required</span>` : "";
-          d.innerHTML = `<div style="flex:1;"><b>${esc(t.name)}</b><div style="font-size:12px;color:var(--muted);margin:3px 0;">📅 ${esc(t.start_date)}${t.end_date && t.end_date !== t.start_date ? " to " + esc(t.end_date) : ""}${regBadge}</div>${t.details ? `<div style="font-size:12px;color:var(--text);margin-bottom:4px;">${esc(t.details)}</div>` : ""}<a href="${esc(t.url)}" target="_blank" style="font-size:12px;color:var(--accent);text-decoration:none;">IFPA Tournament Page ↗</a></div>`;
+          d.innerHTML = `<div style="flex:1;"><b>${esc(t.name)}</b><div style="font-size:12px;color:var(--muted);margin:3px 0;">📅 ${esc(formatCalDate(t.start_date, t.end_date))}${regBadge}</div>${t.details ? `<div style="font-size:12px;color:var(--text);margin-bottom:4px;">${esc(t.details)}</div>` : ""}<a href="${esc(t.url)}" target="_blank" style="font-size:12px;color:var(--accent);text-decoration:none;">IFPA Tournament Page ↗</a></div>`;
           box.appendChild(d);
         });
       });
@@ -2395,7 +2411,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
         <b style="font-size:14px;color:var(--text);">${esc(t.name)}</b>
         ${distBadge}
       </div>
-      <div style="font-size:12px;color:var(--muted);margin:3px 0;">📅 ${esc(t.start_date)}${t.end_date && t.end_date !== t.start_date ? " to " + esc(t.end_date) : ""}${regBadge}</div>
+      <div style="font-size:12px;color:var(--muted);margin:3px 0;">📅 ${esc(formatCalDate(t.start_date, t.end_date))}${regBadge}</div>
       ${t.venue_name && t.venue_name !== t.address1 ? `<div style="font-size:13px;font-weight:600;color:var(--accent);margin:2px 0;">${esc(t.venue_name)}</div>` : ""}
       ${addrText ? `<div style="font-size:12px;color:var(--muted);margin-bottom:4px;">📍 ${esc(addrText)}</div>` : ""}
       ${t.details ? `<div style="font-size:12px;color:var(--text);margin-bottom:6px;">${esc(t.details)}</div>` : ""}
