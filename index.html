@@ -285,8 +285,8 @@
         <div class="fl" style="margin-top:0;">City, State, ZIP, or Street Address</div>
         <input type="text" id="nbLoc" class="inp" placeholder="e.g. Wayne, NJ or 07470">
         <div class="fl">Search Radius (Miles)</div>
-        <div class="row" style="margin-bottom:0;">
-          <select id="nbRadius" class="inp" style="margin-bottom:0;flex:1;">
+        <div class="row" style="margin-bottom:0;align-items:center;gap:8px;">
+          <select id="nbRadius" class="inp" style="margin-bottom:0;flex:1;min-width:0;">
             <option value="10">10 miles</option>
             <option value="25" selected>25 miles</option>
             <option value="50">50 miles</option>
@@ -294,9 +294,11 @@
             <option value="150">150 miles</option>
             <option value="250">250 miles</option>
           </select>
-          <button class="btn btn-ok" onclick="runNearbySearch()">Search</button>
+          <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text);white-space:nowrap;cursor:pointer;">
+            <input type="checkbox" id="chkWeekends" onchange="renderNearbyResults()"> Only Weekends
+          </label>
+          <button class="btn btn-ok" style="flex:0 0 auto;padding:10px 12px;" onclick="runNearbySearch()">Search</button>
         </div>
-      </div>
 
       <div id="calPills" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;"></div>
       <div id="calList"></div>
@@ -440,7 +442,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
   </div>
 
   <script>
-    const APP_VER = "v2.19";
+    const APP_VER = "v2.20";
     const CATALOG_DATE = "2026-11-16";
     const DB = "pinball_caddy_master";
     document.getElementById("verBadge").textContent = APP_VER;
@@ -2323,6 +2325,21 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       }
     }
 
+
+    function isWeekendEvent(t) {
+      if (!t || !t.start_date) return false;
+      const [sy, sm, sd] = t.start_date.split("-").map(Number);
+      const [ey, em, ed] = (t.end_date || t.start_date).split("-").map(Number);
+      const cur = new Date(sy, sm - 1, sd);
+      const end = new Date(ey, em - 1, ed);
+      while (cur <= end) {
+        const day = cur.getDay();
+        if (day === 0 || day === 6) return true;
+        cur.setDate(cur.getDate() + 1);
+      }
+      return false;
+    }
+
     function renderNearbyResults(loc, rad) {
       if (!loc || !rad) {
         const s = getSavedNearby();
@@ -2334,18 +2351,25 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       const box = document.getElementById("calList");
       box.innerHTML = "";
 
-      const results = calData.nearbyResults || [];
+      const allResults = calData.nearbyResults || [];
+      const onlyWeekends = document.getElementById("chkWeekends")?.checked;
+      const results = onlyWeekends
+        ? allResults.map((t, origIdx) => ({ ...t, _origIdx: origIdx })).filter(isWeekendEvent)
+        : allResults.map((t, origIdx) => ({ ...t, _origIdx: origIdx }));
       const savedVenues = getSavedVenues();
 
       if (!results.length) {
         const emp = document.createElement("div");
         emp.style.cssText = "font-size:13px;color:var(--muted);padding:14px 0;";
-        emp.innerHTML = `No upcoming IFPA tournaments found within <b>${esc(rad)} miles</b> of "${esc(loc)}". Try increasing the search radius or checking a nearby city.`;
+        emp.innerHTML = onlyWeekends && allResults.length
+          ? `No weekend IFPA tournaments found within <b>${esc(rad)} miles</b> of "${esc(loc)}". Uncheck <b>Only Weekends</b> to see weekday events.`
+          : `No upcoming IFPA tournaments found within <b>${esc(rad)} miles</b> of "${esc(loc)}". Try increasing the search radius or checking a nearby city.`;
         box.appendChild(emp);
         return;
       }
 
-      results.forEach((t, idx) => {
+      results.forEach((t) => {
+        const idx = t._origIdx;
         const d = document.createElement("div");
         d.className = "card";
         d.style.background = "#0b1120";
