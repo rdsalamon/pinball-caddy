@@ -440,7 +440,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
   </div>
 
   <script>
-    const APP_VER = "v2.18";
+    const APP_VER = "v2.19";
     const CATALOG_DATE = "2026-11-16";
     const DB = "pinball_caddy_master";
     document.getElementById("verBadge").textContent = APP_VER;
@@ -1521,7 +1521,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       const bBak = document.getElementById("barBtnBak");
       const bCalSort = document.getElementById("barBtnCalSort");
       const bNearby = document.getElementById("barBtnNearby");
-      if (bCode) bCode.classList.toggle("hidden", isCal);
+      if (bCode) bCode.classList.toggle("hidden", isCal || id === "vUpd");
       if (bAdd) bAdd.classList.toggle("hidden", isCal);
       if (bBak) bBak.classList.toggle("hidden", isCal);
       if (bCalSort) bCalSort.classList.toggle("hidden", !isCal || (typeof calData !== "undefined" && calData.nearbyMode));
