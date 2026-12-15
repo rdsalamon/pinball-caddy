@@ -442,7 +442,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
   </div>
 
   <script>
-    const APP_VER = "v2.21";
+    const APP_VER = "v2.26";
     const CATALOG_DATE = "2026-11-16";
     const DB = "pinball_caddy_master";
     document.getElementById("verBadge").textContent = APP_VER;
@@ -1942,7 +1942,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       const events = payload.tournaments || payload.tournament || payload.search || [];
       if (!Array.isArray(events)) return null;
 
-      const today = new Date().toISOString().slice(0, 10);
+      const today = new Date().toLocaleDateString("en-CA");
       const out = [];
       const seen = new Set();
 
@@ -2013,6 +2013,59 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       if (!document.getElementById("vCal").classList.contains("hidden")) renderCal();
     }
 
+
+    async function findMatchPlay(ev, venueName, locHint, startDate, tourName, statusElId) {
+      if (ev) ev.preventDefault();
+      const statusEl = document.getElementById(statusElId);
+      if (statusEl) {
+        statusEl.textContent = "Checking Match Play...";
+        statusEl.style.color = "var(--muted)";
+      }
+
+      const win = window.open("", "_blank");
+      const query = [venueName, locHint, tourName].filter(Boolean).join(" ");
+
+      try {
+        const params = new URLSearchParams({
+          action: "matchplay",
+          venue: venueName || "",
+          loc: locHint || "",
+          title: tourName || "",
+          q: query,
+          date: startDate || "",
+          t: String(Date.now())
+        });
+        const url = `${BRIDGE_URL}?${params.toString()}`;
+        const r = await fetch(url, { cache: "no-store" });
+        const data = await r.json();
+
+        if (data && data.found && data.tournament && data.tournament.url) {
+          if (statusEl) {
+            statusEl.innerHTML = (data.finals && data.finals.url)
+              ? `<a href="${esc(data.finals.url)}" target="_blank" style="color:var(--ok);text-decoration:none;font-weight:700;">Finals ↗</a>`
+              : "";
+          }
+          if (win) {
+            win.location.href = data.tournament.url;
+          } else {
+            window.open(data.tournament.url, "_blank");
+          }
+        } else {
+          if (win) win.close();
+          if (statusEl) {
+            statusEl.textContent = "No Match Play tournament found";
+            statusEl.style.color = "var(--bad)";
+          }
+        }
+      } catch (err) {
+        if (win) win.close();
+        if (statusEl) {
+          statusEl.textContent = "Unable to check Match Play right now";
+          statusEl.style.color = "var(--bad)";
+        }
+      }
+    }
+
     function formatCalDate(startD, endD) {
       const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
       const addDow = dStr => {
@@ -2058,7 +2111,11 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
         b.className = active ? "btn" : "btn btn-sec";
         b.style.cssText = "padding:6px 10px;font-size:12px;";
         b.textContent = label;
-        b.onclick = () => { calData.selectedVenueId = id; calData.sortByDate = false; renderCal(); };
+        b.onclick = () => {
+          calData.selectedVenueId = id;
+          calData.sortByDate = false;
+          renderCal();
+        };
         pills.appendChild(b);
       };
 
@@ -2079,7 +2136,10 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
         const mergedTours = tours
           .filter(t => validVenueIds.has(t.venue_id))
           .slice()
-          .sort((a, b) => (a.start_date || "9999").localeCompare(b.start_date || "9999") || (a.name || "").localeCompare(b.name || ""));
+          .sort((a, b) =>
+            (a.start_date || "9999").localeCompare(b.start_date || "9999") ||
+            (a.name || "").localeCompare(b.name || "")
+          );
 
         if (!mergedTours.length) {
           const emp = document.createElement("div");
@@ -2099,19 +2159,29 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
         mergedTours.forEach(t => {
           const v = venueMap.get(t.venue_id);
           const vName = v ? v.name : "Saved Venue";
+          const vCity = v ? v.city : "";
+          const tid = esc(t.tournament_id);
           const d = document.createElement("div");
           d.className = "card";
           d.style.background = "#0b1120";
-          const regBadge = t.requires_reg ? `<span style="color:var(--gold);font-size:11px;font-weight:700;"> • Pre-Reg Required</span>` : "";
-          d.innerHTML = `<div style="flex:1;">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
-          <b>${esc(t.name)}</b>
-          <span style="background:var(--card);border:1px solid var(--border);color:var(--accent);padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;white-space:nowrap;">📍 ${esc(vName)}</span>
-        </div>
-        <div style="font-size:12px;color:var(--muted);margin:3px 0;">📅 ${esc(formatCalDate(t.start_date, t.end_date))}${regBadge}</div>
-        ${t.details ? `<div style="font-size:12px;color:var(--text);margin-bottom:4px;">${esc(t.details)}</div>` : ""}
-        <a href="${esc(t.url)}" target="_blank" style="font-size:12px;color:var(--accent);text-decoration:none;">IFPA Tournament Page ↗</a>
-      </div>`;
+          const regBadge = t.requires_reg
+            ? `<span style="color:var(--gold);font-size:11px;font-weight:700;"> • Pre-Reg Required</span>`
+            : "";
+
+          d.innerHTML = `
+            <div style="flex:1;">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
+                <b>${esc(t.name)}</b>
+                <span style="background:var(--card);border:1px solid var(--border);color:var(--accent);padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;white-space:nowrap;">📍 ${esc(vName)}</span>
+              </div>
+              <div style="font-size:12px;color:var(--muted);margin:3px 0;">📅 ${esc(formatCalDate(t.start_date, t.end_date))}${regBadge}</div>
+              ${t.details ? `<div style="font-size:12px;color:var(--text);margin-bottom:4px;">${esc(t.details)}</div>` : ""}
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px;">
+                <a href="${esc(t.url)}" target="_blank" style="font-size:12px;color:var(--accent);text-decoration:none;">IFPA Tournament Page ↗</a>
+                <a href="#" onclick="findMatchPlay(event, '${esc(vName)}', '${esc(vCity)}', '${esc(t.start_date)}', '${esc(t.name)}', 'mp_sort_${tid}')" style="font-size:12px;color:var(--gold);text-decoration:none;">Match Play ↗</a>
+                <span id="mp_sort_${tid}" style="font-size:11px;"></span>
+              </div>
+            </div>`;
           box.appendChild(d);
         });
         return;
@@ -2132,7 +2202,12 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       visibleVenues.forEach(v => {
         const hdr = document.createElement("div");
         hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--bdr);gap:8px;";
-        hdr.innerHTML = `<div><b style="color:var(--accent);font-size:15px;">${esc(v.name)}</b><div style="font-size:12px;color:var(--muted);">${esc(v.street)}${v.city ? ", " + esc(v.city) : ""}</div></div><button class="btn btn-del" style="padding:4px 8px;font-size:11px;" onclick="removeVenue('${esc(v.id)}')">Remove</button>`;
+        hdr.innerHTML = `
+          <div>
+            <b style="color:var(--accent);font-size:15px;">${esc(v.name)}</b>
+            <div style="font-size:12px;color:var(--muted);">${esc(v.street)}${v.city ? ", " + esc(v.city) : ""}</div>
+          </div>
+          <button class="btn btn-del" style="padding:4px 8px;font-size:11px;" onclick="removeVenue('${esc(v.id)}')">Remove</button>`;
         box.appendChild(hdr);
 
         const vTours = tours.filter(t => t.venue_id === v.id);
@@ -2147,15 +2222,30 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
         }
 
         vTours.forEach(t => {
+          const tid = esc(t.tournament_id);
           const d = document.createElement("div");
           d.className = "card";
           d.style.background = "#0b1120";
-          const regBadge = t.requires_reg ? `<span style="color:var(--gold);font-size:11px;font-weight:700;"> • Pre-Reg Required</span>` : "";
-          d.innerHTML = `<div style="flex:1;"><b>${esc(t.name)}</b><div style="font-size:12px;color:var(--muted);margin:3px 0;">📅 ${esc(formatCalDate(t.start_date, t.end_date))}${regBadge}</div>${t.details ? `<div style="font-size:12px;color:var(--text);margin-bottom:4px;">${esc(t.details)}</div>` : ""}<a href="${esc(t.url)}" target="_blank" style="font-size:12px;color:var(--accent);text-decoration:none;">IFPA Tournament Page ↗</a></div>`;
+          const regBadge = t.requires_reg
+            ? `<span style="color:var(--gold);font-size:11px;font-weight:700;"> • Pre-Reg Required</span>`
+            : "";
+
+          d.innerHTML = `
+            <div style="flex:1;">
+              <b>${esc(t.name)}</b>
+              <div style="font-size:12px;color:var(--muted);margin:3px 0;">📅 ${esc(formatCalDate(t.start_date, t.end_date))}${regBadge}</div>
+              ${t.details ? `<div style="font-size:12px;color:var(--text);margin-bottom:4px;">${esc(t.details)}</div>` : ""}
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px;">
+                <a href="${esc(t.url)}" target="_blank" style="font-size:12px;color:var(--accent);text-decoration:none;">IFPA Tournament Page ↗</a>
+                <a href="#" onclick="findMatchPlay(event, '${esc(v.name)}', '${esc(v.city)}', '${esc(t.start_date)}', '${esc(t.name)}', 'mp_ven_${tid}')" style="font-size:12px;color:var(--gold);text-decoration:none;">Match Play ↗</a>
+                <span id="mp_ven_${tid}" style="font-size:11px;"></span>
+              </div>
+            </div>`;
           box.appendChild(d);
         });
       });
     }
+
 
     function calcMiles(lat1, lon1, lat2, lon2) {
       const p1 = Number(lat1), l1 = Number(lon1), p2 = Number(lat2), l2 = Number(lon2);
@@ -2275,7 +2365,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
           return;
         }
 
-        const today = new Date().toISOString().slice(0, 10);
+        const today = new Date().toLocaleDateString("en-CA");
         const searchLat = payload.search_filter ? payload.search_filter.latitude : null;
         const searchLon = payload.search_filter ? payload.search_filter.longitude : null;
 
@@ -2356,6 +2446,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       return false;
     }
 
+
     function renderNearbyResults(loc, rad) {
       if (!loc || !rad) {
         const s = getSavedNearby();
@@ -2386,6 +2477,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
 
       results.forEach((t) => {
         const idx = t._origIdx;
+        const tid = esc(t.tournament_id);
         const d = document.createElement("div");
         d.className = "card";
         d.style.background = "#0b1120";
@@ -2406,23 +2498,29 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
           saveActionBtn = `<button class="btn btn-sec" style="padding:4px 8px;font-size:11px;border-color:var(--accent);color:var(--accent);" onclick="quickSaveVenue(${idx})">+ Save Venue</button>`;
         }
 
-        d.innerHTML = `<div style="flex:1;">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
-        <b style="font-size:14px;color:var(--text);">${esc(t.name)}</b>
-        ${distBadge}
-      </div>
-      <div style="font-size:12px;color:var(--muted);margin:3px 0;">📅 ${esc(formatCalDate(t.start_date, t.end_date))}${regBadge}</div>
-      ${t.venue_name && t.venue_name !== t.address1 ? `<div style="font-size:13px;font-weight:600;color:var(--accent);margin:2px 0;">${esc(t.venue_name)}</div>` : ""}
-      ${addrText ? `<div style="font-size:12px;color:var(--muted);margin-bottom:4px;">📍 ${esc(addrText)}</div>` : ""}
-      ${t.details ? `<div style="font-size:12px;color:var(--text);margin-bottom:6px;">${esc(t.details)}</div>` : ""}
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;padding-top:6px;border-top:1px solid #1e293b;flex-wrap:wrap;">
-        <a href="${esc(t.url)}" target="_blank" style="font-size:12px;color:var(--accent);text-decoration:none;">IFPA Tournament Page ↗</a>
-        <div id="saveBtnWrap_${idx}">${saveActionBtn}</div>
-      </div>
-    </div>`;
+        d.innerHTML = `
+          <div style="flex:1;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
+              <b style="font-size:14px;color:var(--text);">${esc(t.name)}</b>
+              ${distBadge}
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin:3px 0;">📅 ${esc(formatCalDate(t.start_date, t.end_date))}${regBadge}</div>
+            ${t.venue_name && t.venue_name !== t.address1 ? `<div style="font-size:13px;font-weight:600;color:var(--accent);margin:2px 0;">${esc(t.venue_name)}</div>` : ""}
+            ${addrText ? `<div style="font-size:12px;color:var(--muted);margin-bottom:4px;">📍 ${esc(addrText)}</div>` : ""}
+            ${t.details ? `<div style="font-size:12px;color:var(--text);margin-bottom:6px;">${esc(t.details)}</div>` : ""}
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;padding-top:6px;border-top:1px solid #1e293b;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                <a href="${esc(t.url)}" target="_blank" style="font-size:12px;color:var(--accent);text-decoration:none;">IFPA Tournament Page ↗</a>
+                <a href="#" onclick="findMatchPlay(event, '${esc(t.venue_name)}', '${esc(addrText)}', '${esc(t.start_date)}', '${esc(t.name)}', 'mp_nb_${tid}')" style="font-size:12px;color:var(--gold);text-decoration:none;">Match Play ↗</a>
+                <span id="mp_nb_${tid}" style="font-size:11px;"></span>
+              </div>
+              <div id="saveBtnWrap_${idx}">${saveActionBtn}</div>
+            </div>
+          </div>`;
         box.appendChild(d);
       });
     }
+
 
     function quickSaveVenue(idx) {
       const t = (calData.nearbyResults || [])[idx];
