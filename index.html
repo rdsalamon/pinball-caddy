@@ -187,6 +187,54 @@
     .hidden {
       display: none;
     }
+
+    #splashOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(15, 23, 42, 0.96);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      transition: opacity 0.25s ease;
+    }
+
+    #splashOverlay.hidden {
+      display: none;
+    }
+
+    .splash-title {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      color: var(--gold);
+      margin-bottom: 14px;
+    }
+
+    .splash-spinner {
+      width: 34px;
+      height: 34px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: pcSpin 0.8s linear infinite;
+      margin-bottom: 12px;
+    }
+
+    .splash-sub {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    @keyframes pcSpin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+    
   </style>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="8c2916a9-b11b-4a50-9959-09724dd96c11"></script>
   <script>
@@ -199,6 +247,11 @@
 </head>
 
 <body>
+  <div id="splashOverlay">
+    <div class="splash-title">PINBALL CADDY</div>
+    <div class="splash-spinner"></div>
+    <div id="splashSub" class="splash-sub">Loading Library...</div>
+  </div>
   <header>
     <div>
       <h1>PINBALL CADDY <span id="verBadge" style="font-size:12px;font-weight:500;color:var(--muted);"></span></h1>
@@ -442,9 +495,22 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
   </div>
 
   <script>
-    const APP_VER = "v2.28";
+    const APP_VER = "v2.29";
     const CATALOG_DATE = "2026-11-16";
     const DB = "pinball_caddy_master";
+
+    function showSplash(msg) {
+      const el = document.getElementById("splashOverlay");
+      const sub = document.getElementById("splashSub");
+      if (sub && msg) sub.textContent = msg;
+      if (el) el.classList.remove("hidden");
+    }
+
+    function hideSplash() {
+      const el = document.getElementById("splashOverlay");
+      if (el) el.classList.add("hidden");
+    }
+    
     document.getElementById("verBadge").textContent = APP_VER;
 
     const STARTERS = [
@@ -1556,6 +1622,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       const keepKeys = new Set(customOrEdited.map(g => (g._src || g.name).toLowerCase()));
       games = [...customOrEdited, ...STARTERS.filter(g => !keepKeys.has((g._src || g.name).toLowerCase()))];
       saveDB(); renderList(); updateTopNavBtn("vList");
+      hideSplash();
 
       const sNb = getSavedNearby();
       const locIn = document.getElementById("nbLoc");
@@ -1862,7 +1929,10 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
         exitNearbySearch();
       } else {
         renderCal();
-        if (!calData.loaded) loadTournaments();
+        if (!calData.loaded) {
+          showSplash("Loading Tournaments...");
+          loadTournaments();
+        }
       }
     }
 
@@ -1976,41 +2046,51 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
     }
 
     async function loadTournaments() {
-      if (!BRIDGE_URL || BRIDGE_URL.includes("PASTE_YOUR")) return;
+      if (!BRIDGE_URL || BRIDGE_URL.includes("PASTE_YOUR")) {
+        hideSplash();
+        return;
+      }
+      if (!document.getElementById("vCal").classList.contains("hidden")) {
+        showSplash("Loading Tournaments...");
+      }
       try {
-        const cached = JSON.parse(localStorage.getItem(TOUR_CACHE_KEY) || "[]");
-        if (Array.isArray(cached) && cached.length) calData.tournaments = cached;
-      } catch (e) { }
-
-      const venues = getSavedVenues();
-      calData.venues = venues;
-      const all = [];
-      let anyFeedDown = false;
-
-      for (const v of venues) {
         try {
-          const fullAddr = `${v.street}, ${v.city}`;
-          const r = await fetch(`${BRIDGE_URL}?address=${encodeURIComponent(fullAddr)}&t=${Date.now()}`, { cache: "no-store" });
-          const data = await r.json();
-          const parsed = data && data.body ? parseIfpaApiEvents(data.body, v) : null;
-          if (Array.isArray(parsed)) {
-            all.push(...parsed);
-          } else {
+          const cached = JSON.parse(localStorage.getItem(TOUR_CACHE_KEY) || "[]");
+          if (Array.isArray(cached) && cached.length) calData.tournaments = cached;
+        } catch (e) { }
+
+        const venues = getSavedVenues();
+        calData.venues = venues;
+        const all = [];
+        let anyFeedDown = false;
+
+        for (const v of venues) {
+          try {
+            const fullAddr = `${v.street}, ${v.city}`;
+            const r = await fetch(`${BRIDGE_URL}?address=${encodeURIComponent(fullAddr)}&t=${Date.now()}`, { cache: "no-store" });
+            const data = await r.json();
+            const parsed = data && data.body ? parseIfpaApiEvents(data.body, v) : null;
+            if (Array.isArray(parsed)) {
+              all.push(...parsed);
+            } else {
+              anyFeedDown = true;
+            }
+          } catch (e) {
             anyFeedDown = true;
           }
-        } catch (e) {
-          anyFeedDown = true;
         }
-      }
 
-      calData.feedDown = anyFeedDown;
-      if (!anyFeedDown || all.length > 0) {
-        all.sort((a, b) => (a.start_date || "9999").localeCompare(b.start_date || "9999"));
-        calData.tournaments = all;
-        try { localStorage.setItem(TOUR_CACHE_KEY, JSON.stringify(all)); } catch (e) { }
+        calData.feedDown = anyFeedDown;
+        if (!anyFeedDown || all.length > 0) {
+          all.sort((a, b) => (a.start_date || "9999").localeCompare(b.start_date || "9999"));
+          calData.tournaments = all;
+          try { localStorage.setItem(TOUR_CACHE_KEY, JSON.stringify(all)); } catch (e) { }
+        }
+        calData.loaded = true;
+        if (!document.getElementById("vCal").classList.contains("hidden")) renderCal();
+      } finally {
+        hideSplash();
       }
-      calData.loaded = true;
-      if (!document.getElementById("vCal").classList.contains("hidden")) renderCal();
     }
 
 
@@ -2348,6 +2428,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       }
 
       setSavedNearby(loc, rad);
+      showSplash(`Searching within ${rad} miles...`);
 
       const box = document.getElementById("calList");
       box.innerHTML = `<div style="font-size:13px;color:var(--muted);padding:16px 0;text-align:center;">🔍 Searching IFPA tournaments within <b>${esc(rad)} miles</b> of "${esc(loc)}"...</div>`;
@@ -2428,6 +2509,8 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
         renderNearbyResults(loc, rad);
       } catch (err) {
         box.innerHTML = `<div style="font-size:13px;color:var(--bad);padding:10px 0;">Unable to connect to IFPA search service right now. Please check your connection and try again.</div>`;
+      } finally {
+        hideSplash();
       }
     }
 
