@@ -1,10 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" style="background:#0f172a;">
 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0f172a">
   <title>Pinball Caddy</title>
   <style>
     :root {
@@ -247,7 +249,7 @@
 </head>
 
 <body>
-  <div id="splashOverlay">
+  <div id="splashOverlay" style="background:#0f172a;">
     <div class="splash-title">PINBALL CADDY</div>
     <div class="splash-spinner"></div>
     <div id="splashSub" class="splash-sub">Loading Library...</div>
@@ -495,7 +497,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
   </div>
 
   <script>
-    const APP_VER = "v2.29";
+    const APP_VER = "v2.30";
     const CATALOG_DATE = "2026-11-16";
     const DB = "pinball_caddy_master";
 
@@ -1622,7 +1624,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       const keepKeys = new Set(customOrEdited.map(g => (g._src || g.name).toLowerCase()));
       games = [...customOrEdited, ...STARTERS.filter(g => !keepKeys.has((g._src || g.name).toLowerCase()))];
       saveDB(); renderList(); updateTopNavBtn("vList");
-      hideSplash();
+      setTimeout(hideSplash, 1200);
 
       const sNb = getSavedNearby();
       const locIn = document.getElementById("nbLoc");
