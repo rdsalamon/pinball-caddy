@@ -283,12 +283,14 @@
       <button class="btn" id="tabAZ" onclick="setMode('az')">A–Z Alphabetical</button>
       <button class="btn btn-sec" id="tabMfg" onclick="setMode('mfg')">By Manufacturer</button>
     </div>
+    
     <div style="display:flex;gap:6px;margin-bottom:10px;">
       <input type="text" id="qIn" class="inp" style="margin:0;flex:1;" placeholder="Search any machine..."
-        oninput="renderList()">
+        oninput="debouncedRenderList()">
       <button class="btn btn-sec" onclick="document.getElementById('qIn').value='';renderList();"
         title="Clear search">✕</button>
     </div>
+    
     <div id="azBar" class="pills"></div>
     <div id="list"></div>
   </div>
@@ -503,7 +505,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
   </div>
 
   <script>
-    const APP_VER = "v2.30";
+    const APP_VER = "v2.31";
     const CATALOG_DATE = "2026-11-16";
     const DB = "pinball_caddy_master";
 
@@ -1623,16 +1625,24 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       return m ? m.pop() : "Other Manufacturers";
     }
 
+    let searchTimer = null;
+    function debouncedRenderList() {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(renderList, 120);
+    }
+
     function init() {
-      const saved = JSON.parse(localStorage.getItem(DB) || "[]");
+      const rawSaved = localStorage.getItem(DB);
+      const saved = JSON.parse(rawSaved || "[]");
       const starterUrls = new Set(STARTERS.map(g => (g._src || g.name).toLowerCase()));
       const customOrEdited = saved.filter(g => g._edited || !starterUrls.has((g._src || g.name).toLowerCase()));
       const keepKeys = new Set(customOrEdited.map(g => (g._src || g.name).toLowerCase()));
       games = [...customOrEdited, ...STARTERS.filter(g => !keepKeys.has((g._src || g.name).toLowerCase()))];
-      saveDB(); renderList(); updateTopNavBtn("vList");
-      setTimeout(hideSplash, 1200);
+      if (!rawSaved || saved.length !== games.length) saveDB();
+      renderList(); updateTopNavBtn("vList");
+      setTimeout(hideSplash, 250);
 
-      const sNb = getSavedNearby();
+      const sNb = getSavedNearby();      
       const locIn = document.getElementById("nbLoc");
       const radIn = document.getElementById("nbRadius");
       if (locIn && sNb.location) locIn.value = sNb.location;
@@ -1653,14 +1663,17 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       let filtered = games.map((g, i) => ({ ...g, i })).filter(g => g.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
       document.getElementById("sub").textContent = `${games.length} Machines in Library`;
 
+      const azFrag = document.createDocumentFragment();
+      const listFrag = document.createDocumentFragment();
+
       if (viewMode === "az") {
         const letters = ["ALL", ...new Set(filtered.map(g => g.name.charAt(0).toUpperCase()).filter(c => /[A-Z0-9]/.test(c)))];
         letters.forEach(L => {
           const b = document.createElement("button"); b.className = "pill" + (activeLetter === L ? " active" : "");
-          b.textContent = L; b.onclick = () => { activeLetter = L; renderList(); }; azBar.appendChild(b);
+          b.textContent = L; b.onclick = () => { activeLetter = L; renderList(); }; azFrag.appendChild(b);
         });
         if (activeLetter !== "ALL") filtered = filtered.filter(g => g.name.toUpperCase().startsWith(activeLetter));
-        filtered.forEach(g => list.appendChild(makeCard(g)));
+        filtered.forEach(g => listFrag.appendChild(makeCard(g)));
       } else {
         const groups = {};
         filtered.forEach(g => { const m = getMfg(g); (groups[m] = groups[m] || []).push(g); });
@@ -1668,15 +1681,17 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
         mfgs.forEach(M => {
           const b = document.createElement("button"); b.className = "pill" + (activeMfg === M ? " active" : "");
           b.textContent = M === "ALL" ? `All Brands (${filtered.length})` : `${M} (${groups[M].length})`;
-          b.onclick = () => { activeMfg = M; renderList(); }; azBar.appendChild(b);
+          b.onclick = () => { activeMfg = M; renderList(); }; azFrag.appendChild(b);
         });
         const showMfgs = activeMfg === "ALL" ? Object.keys(groups).sort() : [activeMfg].filter(m => groups[m]);
         showMfgs.forEach(m => {
-          const h = document.createElement("div"); h.className = "grp-hdr"; h.textContent = `${m} (${groups[m].length})`; list.appendChild(h);
-          groups[m].forEach(g => list.appendChild(makeCard(g)));
+          const h = document.createElement("div"); h.className = "grp-hdr"; h.textContent = `${m} (${groups[m].length})`; listFrag.appendChild(h);
+          groups[m].forEach(g => listFrag.appendChild(makeCard(g)));
         });
       }
-    }
+
+      azBar.appendChild(azFrag);
+      list.appendChild(listFrag);
 
     function makeCard(g) {
       const d = document.createElement("div"); d.className = "card"; d.onclick = () => showDet(g.i);
@@ -2072,21 +2087,22 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
         const all = [];
         let anyFeedDown = false;
 
-        for (const v of venues) {
+        const results = await Promise.all(venues.map(async v => {
           try {
             const fullAddr = `${v.street}, ${v.city}`;
             const r = await fetch(`${BRIDGE_URL}?address=${encodeURIComponent(fullAddr)}&t=${Date.now()}`, { cache: "no-store" });
             const data = await r.json();
             const parsed = data && data.body ? parseIfpaApiEvents(data.body, v) : null;
-            if (Array.isArray(parsed)) {
-              all.push(...parsed);
-            } else {
-              anyFeedDown = true;
-            }
+            return Array.isArray(parsed) ? { ok: true, items: parsed } : { ok: false, items: [] };
           } catch (e) {
-            anyFeedDown = true;
+            return { ok: false, items: [] };
           }
-        }
+        }));
+
+        results.forEach(res => {
+          if (res.ok) all.push(...res.items);
+          else anyFeedDown = true;
+        });
 
         calData.feedDown = anyFeedDown;
         if (!anyFeedDown || all.length > 0) {
@@ -2636,7 +2652,11 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       }
     }
 
-    loadTournaments();
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => { });
+      });
+    }
 
     autoUpdate();
 
