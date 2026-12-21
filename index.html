@@ -247,23 +247,36 @@
       bottom: 42px;
       animation: pcBallLaunch 1.5s cubic-bezier(0.25, 0.9, 0.35, 1) forwards;
     }
-
+    
     .flipper-l {
       transform-box: fill-box;
       transform-origin: 12% 50%;
       transform: rotate(22deg);
     }
 
+    .flipper-l.fire {
+      animation: pcFlipLeft 1.5s ease-out forwards;
+    }
+
     .flipper-r {
       transform-box: fill-box;
       transform-origin: 88% 50%;
       transform: rotate(-22deg);
+    }
+
+    .flipper-r.fire {
       animation: pcFlipRight 1.5s ease-out forwards;
     }
 
     .splash-sub {
       font-size: 13px;
       color: var(--muted);
+    }
+
+    @keyframes pcFlipLeft {
+      0%, 22% { transform: rotate(22deg); }
+      32%, 62% { transform: rotate(-28deg); }
+      80%, 100% { transform: rotate(22deg); }
     }
 
     @keyframes pcFlipRight {
@@ -278,18 +291,15 @@
         opacity: 1;
       }
       88% {
-        transform: translate(-24px, -58vh) scale(1.05);
+        transform: translate(var(--dx, -24px), -58vh) scale(1.05);
         opacity: 1;
       }
       100% {
-        transform: translate(-26px, -68vh) scale(0.95);
+        transform: translate(calc(var(--dx, -24px) * 1.15), -68vh) scale(0.95);
         opacity: 0;
       }
     }
-
-
-
-    
+   
     
   </style>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="8c2916a9-b11b-4a50-9959-09724dd96c11"></script>
@@ -562,9 +572,33 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
   </div>
 
   <script>
-    const APP_VER = "v2.33";
+    const APP_VER = "v2.34";
     const CATALOG_DATE = "2026-11-16";
     const DB = "pinball_caddy_master";
+
+    function randomizeSplashShot() {
+      const el = document.getElementById("splashOverlay");
+      if (!el) return;
+      const ball = el.querySelector(".splash-ball");
+      const fl = el.querySelector(".flipper-l");
+      const fr = el.querySelector(".flipper-r");
+      const useLeft = Math.random() < 0.5;
+      const dx = Math.round((Math.random() * 180) - 90);
+
+      if (fl) fl.classList.toggle("fire", useLeft);
+      if (fr) fr.classList.toggle("fire", !useLeft);
+
+      if (ball) {
+        ball.style.left = useLeft ? "56px" : "106px";
+        ball.style.setProperty("--dx", dx + "px");
+      }
+
+      el.querySelectorAll(".splash-ball, .flipper-l, .flipper-r").forEach(node => {
+        node.style.animation = "none";
+        node.offsetHeight;
+        node.style.animation = "";
+      });
+    }
 
     function showSplash(msg) {
       const el = document.getElementById("splashOverlay");
@@ -572,11 +606,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       if (sub && msg) sub.textContent = msg;
       if (el) {
         el.classList.remove("hidden", "fade-out");
-        el.querySelectorAll(".splash-ball, .flipper-r").forEach(node => {
-          node.style.animation = "none";
-          node.offsetHeight;
-          node.style.animation = "";
-        });
+        randomizeSplashShot();
       }
     }
 
@@ -1701,6 +1731,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
     }
 
     function init() {
+      randomizeSplashShot();
       const rawSaved = localStorage.getItem(DB);
       const saved = JSON.parse(rawSaved || "[]");
       const starterUrls = new Set(STARTERS.map(g => (g._src || g.name).toLowerCase()));
