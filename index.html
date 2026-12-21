@@ -194,41 +194,70 @@
     .hidden {
       display: none;
     }
-
+  
     #splashOverlay {
       position: fixed;
       inset: 0;
       z-index: 9999;
-      background: rgba(15, 23, 42, 0.96);
+      background: #0f172a;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
       padding: 24px;
-      transition: opacity 0.25s ease;
+      overflow: hidden;
+      transition: opacity 0.22s ease;
     }
 
     #splashOverlay.hidden {
       display: none;
     }
 
-    .splash-title {
-      font-size: 28px;
-      font-weight: 800;
-      letter-spacing: 1.5px;
-      color: var(--gold);
-      margin-bottom: 14px;
+    #splashOverlay.fade-out {
+      opacity: 0;
+      pointer-events: none;
     }
 
-    .splash-spinner {
-      width: 34px;
-      height: 34px;
-      border: 3px solid var(--border);
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: pcSpin 0.8s linear infinite;
+    .splash-title {
+      font-size: 30px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: var(--gold);
       margin-bottom: 12px;
+      text-shadow: 0 0 18px rgba(251, 191, 36, 0.35);
+    }
+
+    .splash-stage {
+      position: relative;
+      width: 180px;
+      height: 220px;
+      margin: 4px auto 10px;
+    }
+
+    .splash-ball {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 32%, #ffffff 0%, #cbd5e1 45%, #475569 100%);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+      left: 106px;
+      bottom: 42px;
+      animation: pcBallLaunch 0.82s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .flipper-l {
+      transform-box: fill-box;
+      transform-origin: 12% 50%;
+      transform: rotate(22deg);
+    }
+
+    .flipper-r {
+      transform-box: fill-box;
+      transform-origin: 88% 50%;
+      transform: rotate(-22deg);
+      animation: pcFlipRight 0.82s ease-out forwards;
     }
 
     .splash-sub {
@@ -236,11 +265,30 @@
       color: var(--muted);
     }
 
-    @keyframes pcSpin {
-      to {
-        transform: rotate(360deg);
+    @keyframes pcFlipRight {
+      0%, 12% { transform: rotate(-22deg); }
+      24%, 55% { transform: rotate(28deg); }
+      75%, 100% { transform: rotate(-22deg); }
+    }
+
+    @keyframes pcBallLaunch {
+      0%, 16% {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+      }
+      88% {
+        transform: translate(-24px, -58vh) scale(1.05);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(-26px, -68vh) scale(0.95);
+        opacity: 0;
       }
     }
+
+
+
+    
     
   </style>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="8c2916a9-b11b-4a50-9959-09724dd96c11"></script>
@@ -249,10 +297,25 @@
 
 <body>
   <div id="splashOverlay" style="background:#0f172a;">
-    <div class="splash-title">PINBALL CADDY</div>
-    <div class="splash-spinner"></div>
+    <div class="splash-title">PIN CADDY</div>
+    <div class="splash-stage">
+      <div class="splash-ball"></div>
+      <svg viewBox="0 0 180 220" width="180" height="220" style="overflow:visible;">
+        <!-- Left Flipper -->
+        <g class="flipper-l">
+          <rect x="24" y="172" width="58" height="14" rx="7" fill="#38bdf8" stroke="#f8fafc" stroke-width="2"/>
+          <circle cx="31" cy="179" r="3" fill="#0f172a"/>
+        </g>
+        <!-- Right Flipper -->
+        <g class="flipper-r">
+          <rect x="98" y="172" width="58" height="14" rx="7" fill="#38bdf8" stroke="#f8fafc" stroke-width="2"/>
+          <circle cx="149" cy="179" r="3" fill="#0f172a"/>
+        </g>
+      </svg>
+    </div>
     <div id="splashSub" class="splash-sub">Loading Library...</div>
   </div>
+  
   <header>
     <div>
       <h1>PINBALL CADDY <span id="verBadge" style="font-size:12px;font-weight:500;color:var(--muted);"></span></h1>
@@ -498,7 +561,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
   </div>
 
   <script>
-    const APP_VER = "v2.31";
+    const APP_VER = "v2.32";
     const CATALOG_DATE = "2026-11-16";
     const DB = "pinball_caddy_master";
 
@@ -506,12 +569,25 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       const el = document.getElementById("splashOverlay");
       const sub = document.getElementById("splashSub");
       if (sub && msg) sub.textContent = msg;
-      if (el) el.classList.remove("hidden");
+      if (el) {
+        el.classList.remove("hidden", "fade-out");
+        const ball = el.querySelector(".splash-ball");
+        if (ball) {
+          ball.style.animation = "none";
+          ball.offsetHeight;
+          ball.style.animation = "";
+        }
+      }
     }
 
     function hideSplash() {
       const el = document.getElementById("splashOverlay");
-      if (el) el.classList.add("hidden");
+      if (!el || el.classList.contains("hidden")) return;
+      el.classList.add("fade-out");
+      setTimeout(() => {
+        el.classList.add("hidden");
+        el.classList.remove("fade-out");
+      }, 220);
     }
     
     document.getElementById("verBadge").textContent = APP_VER;
@@ -1633,7 +1709,7 @@ MISC: [Extra tournament tips, wizard modes, or custom notes]</textarea>
       games = [...customOrEdited, ...STARTERS.filter(g => !keepKeys.has((g._src || g.name).toLowerCase()))];
       if (!rawSaved || saved.length !== games.length) saveDB();
       renderList(); updateTopNavBtn("vList");
-      setTimeout(hideSplash, 250);
+      setTimeout(hideSplash, 760);
 
       const sNb = getSavedNearby();      
       const locIn = document.getElementById("nbLoc");
